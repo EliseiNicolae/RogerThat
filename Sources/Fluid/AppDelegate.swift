@@ -179,9 +179,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             return true
         }
 
-        // LaunchServices can restore the bundle's regular activation policy when
-        // reopening a running app, so reapply the user's Dock preference first.
-        self.applyDockVisibilityPolicy()
+        // A window comes forward below: its Dock icon goes in before the activation.
+        // (With "Hide from Dock" on, this takes back the regular policy LaunchServices
+        // restores when it reopens a running app.)
+        DockPresence.shared.windowWillOpen()
         sender.activate(ignoringOtherApps: true)
 
         return !self.bringMainWindowToFrontIfPresent()
@@ -205,22 +206,27 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             == OSType(keyAELaunchedAsLogInItem)
     }
 
-    /// Apply the user's dock-visibility preference ("Hide from dock", issue #162).
     /// Re-applied after operations that can reset the process activation policy - notably the
     /// LaunchServices reopen below, which restores the bundle default (.regular) even when the
-    /// app is reopened without activation, so hide-from-dock is honored on login launches (#396).
-    private func applyDockVisibilityPolicy() {
-        NSApp.setActivationPolicy(SettingsStore.shared.showInDock ? .regular : .accessory)
+    /// app is reopened without activation, so a silent login launch leaves the Dock (#396).
+    /// The Dock icon shows only while a window is open, never with "Hide from dock" (#162).
+    private func applyDockVisibilityPolicy(windowOpening: Bool) {
+        if windowOpening {
+            DockPresence.shared.windowWillOpen()
+        } else {
+            DockPresence.shared.refresh()
+        }
     }
 
     private func openMainWindowOnLaunch() {
-        self.applyDockVisibilityPolicy()
-
         // Users can opt out of showing the window for login-item launches (#369).
         // The window must still be CREATED either way - ContentView's appearance
         // bootstraps the menu bar and services - so the silent path realizes it
         // invisibly instead of skipping it.
         let revealWindow = !self.wasLaunchedAsLoginItem || SettingsStore.shared.showMainWindowAtLoginLaunch
+
+        DockPresence.shared.start()
+        self.applyDockVisibilityPolicy(windowOpening: revealWindow)
 
         if !revealWindow {
             self.bootMainWindowHiddenWhenCreated()
@@ -326,7 +332,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             // the configured policy so login launches honor the setting (#396). The completion
             // runs off the main thread, so hop back before touching NSApp.
             DispatchQueue.main.async {
-                self?.applyDockVisibilityPolicy()
+                self?.applyDockVisibilityPolicy(windowOpening: activate)
             }
         }
     }

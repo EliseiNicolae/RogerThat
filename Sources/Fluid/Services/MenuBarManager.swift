@@ -16,7 +16,7 @@ final class MenuBarManager: NSObject, ObservableObject, NSMenuDelegate {
     private var menu: NSMenu?
     private lazy var statusMenuSpaceFallback = StatusMenuSpaceFallback(
         reopen: { [weak self] in self?.statusItem?.button?.performClick(nil) },
-        dockPolicy: { SettingsStore.shared.showInDock ? .regular : .accessory },
+        suspendDockPresence: { DockPresence.shared.isSuspended = $0 },
         log: { DebugLogger.shared.info($0, source: "MenuBarManager") }
     )
     private var isSetup: Bool = false
@@ -865,6 +865,9 @@ final class MenuBarManager: NSObject, ObservableObject, NSMenuDelegate {
         if NSApp.isHidden {
             NSApp.unhide(nil)
         }
+
+        // The Dock icon goes with the last window; bring it back before activating.
+        DockPresence.shared.windowWillOpen()
 
         // Activate the app and bring it to the front
         NSApp.activate(ignoringOtherApps: true)

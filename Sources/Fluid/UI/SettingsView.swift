@@ -139,8 +139,7 @@ struct SettingsView: View {
                             // Hide from Dock & App Switcher
                             self.settingsToggleRow(
                                 title: "Hide from Dock & App Switcher",
-                                description: "Keep Roger That in the menu bar only (hides Dock icon and Cmd+Tab entry)",
-                                footnote: "Note: May require app restart to take effect.",
+                                description: "Roger That shows in the Dock and Cmd+Tab only while its window is open. Turn this on to keep it in the menu bar only, even then.",
                                 isOn: Binding(
                                     get: { SettingsStore.shared.hideFromDockAndAppSwitcher },
                                     set: { SettingsStore.shared.hideFromDockAndAppSwitcher = $0 }

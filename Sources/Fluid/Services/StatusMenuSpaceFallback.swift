@@ -27,13 +27,16 @@ import AppKit
 /// the menu opens again. The Dock icon comes back a second after the menu
 /// closes, or at once when the app comes forward (Settings…). That second
 /// keeps Dock tile flips well apart: a tile added and removed again within a
-/// few hundred ms can stay in the Dock for good.
+/// few hundred ms can stay in the Dock for good. The icon is only there while
+/// a window is open (`DockPresence`), which is held off until it comes back.
 @MainActor
 final class StatusMenuSpaceFallback {
     static let restoreDelay: TimeInterval = 1.0
 
     private let reopen: () -> Void
-    private let dockPolicy: () -> NSApplication.ActivationPolicy
+    /// Holds `DockPresence` off (true) while the icon is away, and lets it
+    /// put the icon back (false).
+    private let suspendDockPresence: (Bool) -> Void
     private let log: (String) -> Void
     private var menuOpen = false
     /// The hidden menu was cancelled; its close opens it again.
@@ -47,11 +50,11 @@ final class StatusMenuSpaceFallback {
 
     init(
         reopen: @escaping () -> Void,
-        dockPolicy: @escaping () -> NSApplication.ActivationPolicy,
+        suspendDockPresence: @escaping (Bool) -> Void,
         log: @escaping (String) -> Void
     ) {
         self.reopen = reopen
-        self.dockPolicy = dockPolicy
+        self.suspendDockPresence = suspendDockPresence
         self.log = log
         self.activationObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.willBecomeActiveNotification,
@@ -112,6 +115,7 @@ final class StatusMenuSpaceFallback {
     private func reopenWithoutDockIconIfHidden(_ menu: NSMenu) {
         guard NSApp.activationPolicy() == .regular, Self.hasMenuOffActiveSpace(NSApp.windows) else { return }
         self.log("Status menu opened off the active Space; reopening it without the Dock icon")
+        self.suspendDockPresence(true)
         NSApp.setActivationPolicy(.accessory)
         self.droppedDockIcon = true
         self.reopenPending = true
@@ -137,10 +141,7 @@ final class StatusMenuSpaceFallback {
         guard self.droppedDockIcon, !self.menuOpen, !self.reopenPending else { return }
         self.cancelRestore()
         self.droppedDockIcon = false
-        let policy = self.dockPolicy()
-        if NSApp.activationPolicy() != policy {
-            NSApp.setActivationPolicy(policy)
-        }
+        self.suspendDockPresence(false)
         self.log("Dock icon restored after the status menu (\(reason))")
     }
 }
