@@ -506,7 +506,7 @@ final class PasteDeliveryCoordinatorTests: XCTestCase {
     }
 
     func testEveryDeliveryFailureExceptEmptyTextIsVisible() {
-        XCTAssertEqual(TextDeliveryFailure.accessibilityNotTrusted.userFacingMessage, "Enable Accessibility to insert text")
+        XCTAssertEqual(TextDeliveryFailure.accessibilityNotTrusted.userFacingMessage, "Allow Roger That to insert text")
         XCTAssertNil(TextDeliveryFailure.emptyText.userFacingMessage)
         XCTAssertNil(DeliveryFailureOverlayController.Kind(failure: .emptyText))
         let visibleFailures: [TextDeliveryFailure] = [
@@ -567,7 +567,7 @@ final class PasteDeliveryCoordinatorTests: XCTestCase {
         state.recordTextDeliveryFailure(.accessibilityNotTrusted, transcript: "exact failed output")
 
         XCTAssertTrue(state.isTextDeliveryFailureVisible)
-        XCTAssertEqual(state.textDeliveryFailureMessage, "Enable Accessibility to insert text")
+        XCTAssertEqual(state.textDeliveryFailureMessage, "Allow Roger That to insert text")
         XCTAssertEqual(state.textDeliveryFailureTranscript, "exact failed output")
     }
 

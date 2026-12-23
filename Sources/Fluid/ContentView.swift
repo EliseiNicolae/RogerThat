@@ -116,6 +116,7 @@ struct ContentView: View {
 
     @State private var appear = false
     @State private var accessibilityEnabled = false
+    @State private var accessibilityAccess = AccessibilityAccess.none
     @State private var primaryDictationShortcuts: [HotkeyShortcut] = SettingsStore.shared.primaryDictationShortcuts
     @State private var cancelRecordingHotkeyShortcut: HotkeyShortcut? = SettingsStore.shared.cancelRecordingHotkeyShortcut
     @State private var pasteLastTranscriptionHotkeyShortcut: HotkeyShortcut? = SettingsStore.shared.pasteLastTranscriptionHotkeyShortcut
@@ -323,7 +324,7 @@ struct ContentView: View {
                 self.handleContentAppear()
             }
             .onChange(of: self.accessibilityEnabled) { _, enabled in
-                if enabled {
+                if self.accessibilityAccess == .allApps {
                     self.finishAccessibilityPermissionFlow()
                 }
 
@@ -373,7 +374,7 @@ struct ContentView: View {
 
         self.handleMenuBarNavigation(self.menuBarManager.requestedNavigationDestination)
 
-        if self.accessibilityEnabled {
+        if self.accessibilityAccess == .allApps {
             self.finishAccessibilityPermissionFlow()
         }
 
@@ -1166,7 +1167,7 @@ struct ContentView: View {
                 get: { self.settings.onboardingCurrentStep },
                 set: { self.settings.onboardingCurrentStep = $0 }
             ),
-            accessibilityEnabled: self.accessibilityEnabled,
+            accessibilityAccess: self.accessibilityAccess,
             accessibilitySetupInProgress: self.didOpenAccessibilityPane,
             finishOnboarding: {
                 self.completeOnboardingIfPossible(selecting: .voiceEngine)
@@ -1409,6 +1410,7 @@ struct ContentView: View {
                 inputDevices: self.$inputDevices,
                 outputDevices: self.$outputDevices,
                 accessibilityEnabled: self.$accessibilityEnabled,
+                accessibilityAccess: self.accessibilityAccess,
                 primaryDictationShortcuts: self.$primaryDictationShortcuts,
                 activeShortcutRecordingTarget: self.$activeShortcutRecordingTarget,
                 shortcutRecordingMessage: self.$shortcutRecordingMessage,
@@ -3034,7 +3036,7 @@ extension ContentView {
             missing.append("microphone access")
         }
         if !self.onboardingAccessibilityReady {
-            missing.append("Accessibility access")
+            missing.append("\(AccessibilitySettingsPane.current.name) access")
         }
         if !self.onboardingPlaygroundReady {
             missing.append("test or skip")
@@ -3064,31 +3066,38 @@ extension ContentView {
         }
     }
 
-    func checkAccessibilityPermissions() -> Bool {
-        return AXIsProcessTrusted()
-    }
-
     @discardableResult
-    private func refreshAccessibilityPermissionState() -> Bool {
-        let trusted = self.checkAccessibilityPermissions()
-        let newlyGranted = trusted && !self.accessibilityEnabled
+    private func refreshAccessibilityPermissionState() -> AccessibilityAccess {
+        let access = AccessibilityAccess.current
+        let changed = access != self.accessibilityAccess
+        if changed {
+            self.accessibilityAccess = access
+        }
+        let trusted = access != .none
         if trusted != self.accessibilityEnabled {
             self.accessibilityEnabled = trusted
         }
+        guard changed, self.didOpenAccessibilityPane else { return access }
+
         // Accessibility applies to the running process, so the app keeps running: a restart here
         // would interrupt the voice model that onboarding is still downloading or loading.
-        if newlyGranted, self.didOpenAccessibilityPane {
+        if access == .allApps {
             DebugLogger.shared.info("Accessibility granted from the guided flow; returning to the app", source: "ContentView")
             self.bringMainWindowToFront()
+        } else if self.accessibilityGuidePanel != nil {
+            // Allowed for some apps only: the guide stays up and shows how to allow the rest.
+            DebugLogger.shared.info("Accessibility changed from the guided flow; access=\(access)", source: "ContentView")
+            self.presentAccessibilityGuidePanel()
         }
-        return trusted
+        return access
     }
 
     func openAccessibilitySettings() {
         let requestID = UUID()
         self.accessibilityGuideRequestID = requestID
 
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+        AccessibilityAccess.requestAllApps()
+        if let url = AccessibilitySettingsPane.url {
             NSWorkspace.shared.open(url)
         }
         self.didOpenAccessibilityPane = true
@@ -3100,56 +3109,42 @@ extension ContentView {
     }
 
     private func systemSettingsWindowFrame() -> NSRect? {
-        guard let windowList = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] else {
-            return nil
-        }
+        guard let windowList = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]],
+              let primaryScreen = NSScreen.screens.first
+        else { return nil }
 
-        for info in windowList {
+        let windows = windowList.compactMap { info -> CGRect? in
             guard (info[kCGWindowOwnerName as String] as? String) == "System Settings",
-                  let bounds = info[kCGWindowBounds as String] as? [String: Any],
-                  let x = bounds["X"] as? CGFloat,
-                  let y = bounds["Y"] as? CGFloat,
-                  let width = bounds["Width"] as? CGFloat,
-                  let height = bounds["Height"] as? CGFloat,
-                  width > 0,
-                  height > 0
-            else {
-                continue
-            }
-
-            for screen in NSScreen.screens {
-                let convertedFrame = NSRect(
-                    x: x,
-                    y: screen.frame.maxY - y - height,
-                    width: width,
-                    height: height
-                )
-                if screen.frame.intersects(convertedFrame) {
-                    return convertedFrame
-                }
-            }
-
-            let convertedY = (NSScreen.main?.frame.maxY ?? 0) - y - height
-            return NSRect(x: x, y: convertedY, width: width, height: height)
+                  let bounds = info[kCGWindowBounds as String] as? NSDictionary
+            else { return nil }
+            return CGRect(dictionaryRepresentation: bounds)
         }
-
-        return nil
+        return AccessibilityGuidePlacement.settingsFrame(windows: windows, primaryScreenHeight: primaryScreen.frame.height)
     }
 
     private func showAccessibilityGuidePanel(requestID: UUID) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) {
             guard self.accessibilityGuideRequestID == requestID else { return }
-            guard !self.refreshAccessibilityPermissionState() else {
+            guard self.refreshAccessibilityPermissionState() != .allApps else {
                 self.finishAccessibilityPermissionFlow()
                 return
             }
 
-            let settingsFrame = self.systemSettingsWindowFrame()
-            let screen = settingsFrame
-                .flatMap { frame in NSScreen.screens.first { $0.frame.intersects(frame) } } ?? NSScreen.main
-            guard let screen else { return }
+            self.presentAccessibilityGuidePanel()
+            self.startAccessibilityGuidePanelMonitor()
+            self.activateSystemSettingsSoon(requestID: requestID)
+        }
+    }
 
-            let visibleFrame = screen.visibleFrame
+    private func presentAccessibilityGuidePanel() {
+        let settingsFrame = self.systemSettingsWindowFrame()
+        let screen = settingsFrame
+            .flatMap { frame in NSScreen.screens.first { $0.frame.intersects(frame) } } ?? NSScreen.main
+        guard let visibleFrame = screen?.visibleFrame else { return }
+
+        let contentView: NSView
+        let frame: NSRect
+        if AccessibilitySettingsPane.current.acceptsDraggedApps {
             let panelWidth = min(max((settingsFrame?.width ?? visibleFrame.width * 0.48) * 0.86, 520), 760)
             let panelHeight: CGFloat = 132
             let gap: CGFloat = 14
@@ -3167,21 +3162,8 @@ extension ContentView {
                 panelY = visibleFrame.minY + 120
             }
 
-            let frame = NSRect(x: panelX, y: panelY, width: panelWidth, height: panelHeight)
-            let panel = self.accessibilityGuidePanel ?? NSPanel(
-                contentRect: frame,
-                styleMask: [.borderless, .nonactivatingPanel],
-                backing: .buffered,
-                defer: false
-            )
-
-            panel.level = .floating
-            panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-            panel.isOpaque = false
-            panel.backgroundColor = .clear
-            panel.hasShadow = true
-            panel.hidesOnDeactivate = false
-            panel.contentView = NSHostingView(
+            frame = NSRect(x: panelX, y: panelY, width: panelWidth, height: panelHeight)
+            contentView = NSHostingView(
                 rootView: AccessibilitySettingsFloatingGuideView(
                     appURL: self.draggableAccessibilityAppURL,
                     appName: self.accessibilityAppDisplayName,
@@ -3193,12 +3175,45 @@ extension ContentView {
                     }
                 )
             )
-            panel.setFrame(frame, display: true, animate: self.accessibilityGuidePanel != nil)
-            panel.orderFrontRegardless()
-            self.accessibilityGuidePanel = panel
-            self.startAccessibilityGuidePanelMonitor()
-            self.activateSystemSettingsSoon(requestID: requestID)
+        } else {
+            contentView = self.accessibilityStepsGuide()
+            frame = AccessibilityGuidePlacement.frame(size: contentView.fittingSize, settings: settingsFrame, visible: visibleFrame)
         }
+
+        let panel = self.accessibilityGuidePanel ?? NSPanel(
+            contentRect: frame,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+
+        panel.level = .floating
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.hidesOnDeactivate = false
+        // Dragging the drag guide has to pick up the app, not move the panel.
+        panel.isMovableByWindowBackground = !AccessibilitySettingsPane.current.acceptsDraggedApps
+        panel.contentView = contentView
+        panel.setFrame(frame, display: true, animate: self.accessibilityGuidePanel != nil)
+        panel.orderFrontRegardless()
+        self.accessibilityGuidePanel = panel
+    }
+
+    private func accessibilityStepsGuide() -> NSView {
+        let pane = AccessibilitySettingsPane.current
+        let appName = self.accessibilityAppDisplayName
+        return NSHostingView(
+            rootView: AccessibilityStepsGuideView(
+                appIcon: NSWorkspace.shared.icon(forFile: self.draggableAccessibilityAppURL.path),
+                title: self.accessibilityAccess == .chosenApps
+                    ? "\(appName) only works in the apps you chose"
+                    : "Add \(appName) to \(pane.name)",
+                steps: pane.steps(appName: appName),
+                onClose: { self.cancelAccessibilityPermissionFlow() }
+            )
+        )
     }
 
     private func activateSystemSettingsSoon(requestID: UUID) {
@@ -3253,14 +3268,15 @@ extension ContentView {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 900_000_000)
 
-                let isTrusted = AXIsProcessTrusted()
+                let access = await MainActor.run {
+                    self.refreshAccessibilityPermissionState()
+                }
                 let settingsFrame = await MainActor.run {
                     self.systemSettingsWindowFrame()
                 }
 
-                if isTrusted {
+                if access == .allApps {
                     await MainActor.run {
-                        self.refreshAccessibilityPermissionState()
                         self.finishAccessibilityPermissionFlow()
                     }
                     return
@@ -3310,7 +3326,7 @@ extension ContentView {
     func startAccessibilityPolling() {
         // Keep polling until macOS reports the current process is trusted. The restart guard
         // only prevents restart loops; it must not prevent the UI from noticing permission changes.
-        guard !self.accessibilityEnabled else { return }
+        guard self.accessibilityAccess != .allApps else { return }
 
         // Cancel any existing polling task
         self.accessibilityPollingTask?.cancel()
@@ -3321,8 +3337,7 @@ extension ContentView {
                 try? await Task.sleep(nanoseconds: 2_000_000_000) // Poll every 2 seconds
 
                 // Check if permission was granted
-                let nowTrusted = AXIsProcessTrusted()
-                if nowTrusted && !self.accessibilityEnabled {
+                if AccessibilityAccess.current == .allApps {
                     await MainActor.run {
                         DebugLogger.shared.info("Accessibility permission granted", source: "ContentView")
                         self.refreshAccessibilityPermissionState()

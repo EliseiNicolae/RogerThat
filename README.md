@@ -31,7 +31,7 @@ The first launch has three screens. The speech model downloads in the background
 | :---: | :---: | :---: |
 | <img src=".github/readme/onboarding-welcome.png" alt="Welcome screen" /> | <img src=".github/readme/onboarding-permissions.png" alt="Permissions screen with the microphone and Accessibility steps" /> | <img src=".github/readme/onboarding-dictate.png" alt="Dictate anywhere screen with the shortcut, the three steps and a practice box" /> |
 
-Roger That needs two permissions: the microphone, to hear you, and Accessibility, to catch the shortcut and paste into other apps.
+Roger That needs two permissions: the microphone, to hear you, and Accessibility, to catch the shortcut and paste into other apps. macOS 27.3 and later call the second one System & App Protection Override.
 
 ## Speech models
 

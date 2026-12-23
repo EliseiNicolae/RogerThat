@@ -39,6 +39,7 @@ struct SettingsView: View {
     @Binding var inputDevices: [AudioDevice.Device]
     @Binding var outputDevices: [AudioDevice.Device]
     @Binding var accessibilityEnabled: Bool
+    let accessibilityAccess: AccessibilityAccess
     @Binding var primaryDictationShortcuts: [HotkeyShortcut]
     @Binding var activeShortcutRecordingTarget: ShortcutRecordingTarget?
     @Binding var shortcutRecordingMessage: String?
@@ -329,6 +330,9 @@ struct SettingsView: View {
 
                         if self.accessibilityEnabled {
                             VStack(alignment: .leading, spacing: 12) {
+                                if self.accessibilityAccess == .chosenApps {
+                                    self.limitedAccessibilityNotice
+                                }
                                 if self.selectedSection == .shortcuts {
                                     if self.isRecordingAnyShortcut {
                                         HStack(spacing: 8) {
@@ -591,17 +595,17 @@ struct SettingsView: View {
                                         HStack(spacing: 6) {
                                             Image(systemName: "exclamationmark.triangle.fill")
                                                 .foregroundStyle(self.theme.palette.warning)
-                                            Text("Accessibility permissions required")
+                                            Text("\(AccessibilitySettingsPane.current.name) access required")
                                                 .font(self.theme.typography.bodyStrong)
                                                 .foregroundStyle(self.theme.palette.warning)
                                         }
-                                        Text("Required for global hotkey functionality")
+                                        Text("Required for the global shortcut and for typing into other apps")
                                             .font(self.theme.typography.bodySmall)
                                             .foregroundStyle(self.settingsSecondaryText)
                                     }
                                     Spacer()
 
-                                    Button("Open Accessibility Settings") {
+                                    Button("Open System Settings") {
                                         self.openAccessibilitySettings()
                                     }
                                     .buttonStyle(.borderedProminent)
@@ -610,13 +614,9 @@ struct SettingsView: View {
                                 }
 
                                 self.instructionsBox(
-                                    title: "Follow these steps to enable Accessibility:",
-                                    steps: [
-                                        "Click **Open Accessibility Settings** above",
-                                        "In the Accessibility window, click the **+ button**",
-                                        "Select **\(self.appDisplayName)**; use **Reveal in Finder** below if needed",
-                                        "Click **Open**, then toggle **\(self.appDisplayName) ON** in the list",
-                                    ],
+                                    title: "Follow these steps to allow \(self.appDisplayName):",
+                                    steps: ["Click **Open System Settings** above"] +
+                                        AccessibilitySettingsPane.current.steps(appName: self.appDisplayName),
                                     warningStyle: true
                                 )
 
@@ -1406,6 +1406,22 @@ struct SettingsView: View {
                 .toggleStyle(.switch)
                 .tint(self.theme.palette.accent)
                 .labelsHidden()
+        }
+    }
+
+    private var limitedAccessibilityNotice: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(self.theme.palette.warning)
+            Text("\(self.appDisplayName) only works in the apps you chose in System Settings.")
+                .font(self.theme.typography.bodySmall)
+                .foregroundStyle(self.settingsSecondaryText)
+            Spacer()
+            Button("Allow All Apps") {
+                self.openAccessibilitySettings()
+            }
+            .fluidOutlinedButton()
+            .controlSize(.small)
         }
     }
 

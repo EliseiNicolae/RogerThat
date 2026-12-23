@@ -15,7 +15,7 @@ struct OnboardingFlowView: View {
     @ObservedObject private var settings = SettingsStore.shared
 
     @Binding var currentStep: Int
-    let accessibilityEnabled: Bool
+    let accessibilityAccess: AccessibilityAccess
     let accessibilitySetupInProgress: Bool
     let finishOnboarding: () -> Void
     let openAccessibilitySettings: () -> Void
@@ -76,8 +76,9 @@ struct OnboardingFlowView: View {
         self.asr.micStatus == .authorized
     }
 
+    /// Access to chosen apps only is enough to go on, but the row keeps offering the guide.
     private var isAccessibilityReady: Bool {
-        self.accessibilityEnabled
+        self.accessibilityAccess != .none
     }
 
     private var isPermissionsReady: Bool {
@@ -564,10 +565,10 @@ struct OnboardingFlowView: View {
                     title: self.accessibilityPermissionTitle,
                     subtitle: self.accessibilityPermissionSubtitle,
                     systemImage: "keyboard.fill",
-                    isReady: self.isAccessibilityReady,
+                    isReady: self.accessibilityAccess == .allApps,
                     statusTitle: self.accessibilityPermissionStatusTitle
                 ) {
-                    if !self.isAccessibilityReady {
+                    if self.accessibilityAccess != .allApps {
                         self.permissionActionButton(stepNumber: 2, title: self.accessibilityPermissionActionTitle) {
                             self.openAccessibilitySettings()
                         }
@@ -585,7 +586,7 @@ struct OnboardingFlowView: View {
             }
             .frame(width: 560)
             .animation(self.reduceMotion ? nil : .easeOut(duration: 0.2), value: self.isMicrophoneReady)
-            .animation(self.reduceMotion ? nil : .easeOut(duration: 0.2), value: self.isAccessibilityReady)
+            .animation(self.reduceMotion ? nil : .easeOut(duration: 0.2), value: self.accessibilityAccess)
         } footer: {
             self.cinematicFooter(
                 continueTitle: "Continue",
@@ -623,20 +624,28 @@ struct OnboardingFlowView: View {
     }
 
     private var accessibilityPermissionTitle: String {
-        if self.isAccessibilityReady {
+        switch self.accessibilityAccess {
+        case .allApps:
             return "Typing access is ready"
+        case .chosenApps:
+            return "Typing access is limited"
+        case .none:
+            return self.accessibilitySetupInProgress ? "Finish Typing Access" : "Enable Typing Access"
         }
-        return self.accessibilitySetupInProgress ? "Finish Accessibility Access" : "Enable Accessibility Access"
     }
 
     private var accessibilityPermissionSubtitle: String {
-        if self.isAccessibilityReady {
+        let pane = AccessibilitySettingsPane.current.name
+        switch self.accessibilityAccess {
+        case .allApps:
             return "\(self.appDisplayName) can place text into the app you're using."
+        case .chosenApps:
+            return "\(self.appDisplayName) only works in the apps you chose. Use the guide to allow all apps."
+        case .none:
+            return self.accessibilitySetupInProgress
+                ? "Follow the floating guide to add \(self.appDisplayName) to \(pane)."
+                : "Open Settings, then follow the guide to add \(self.appDisplayName) to \(pane)."
         }
-        if self.accessibilitySetupInProgress {
-            return "Use the floating guide to drag \(self.appDisplayName) into the Accessibility apps list."
-        }
-        return "Open Settings, then use the floating guide to add \(self.appDisplayName)."
     }
 
     private var appDisplayName: String {
@@ -644,10 +653,14 @@ struct OnboardingFlowView: View {
     }
 
     private var accessibilityPermissionStatusTitle: String {
-        if self.isAccessibilityReady {
+        switch self.accessibilityAccess {
+        case .allApps:
             return "Ready"
+        case .chosenApps:
+            return "Limited"
+        case .none:
+            return self.accessibilitySetupInProgress ? "In Settings" : "Needed"
         }
-        return self.accessibilitySetupInProgress ? "In Settings" : "Needed"
     }
 
     private var accessibilityPermissionActionTitle: String {

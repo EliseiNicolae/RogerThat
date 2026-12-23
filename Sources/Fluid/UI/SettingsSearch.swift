@@ -287,7 +287,7 @@ enum SettingsSearchIndex {
         .init(
             target: .accessibilityPermission,
             title: "Accessibility Permission",
-            terms: ["global hotkey access macOS system settings authorize"]
+            terms: ["global hotkey access macOS system settings authorize typing system app protection override device control"]
         ),
         .init(
             target: .textFormatting,

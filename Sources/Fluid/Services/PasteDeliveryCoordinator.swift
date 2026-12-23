@@ -17,7 +17,7 @@ enum TextDeliveryFailure: String, Equatable {
     var userFacingMessage: String? {
         switch self {
         case .accessibilityNotTrusted:
-            "Enable Accessibility to insert text"
+            "Allow Roger That to insert text"
         case .noEditableTarget:
             "No text field focused"
         case .pasteNotLanded, .clipboardSnapshotFailed, .clipboardWriteFailed,

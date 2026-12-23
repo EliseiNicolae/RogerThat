@@ -34,14 +34,12 @@ final class DeliveryFailureOverlayController {
             case .noEditableTarget: "No text field focused"
             case .pasteNotLanded, .deliveryFailed: "Text wasn't inserted"
             case .pasteUnverified: "Couldn’t verify insertion"
-            case .accessibilityNotTrusted: "Enable Accessibility to insert text"
+            case .accessibilityNotTrusted: "Allow Roger That to insert text"
             }
         }
 
         var offersAccessibilitySettings: Bool { self == .accessibilityNotTrusted }
     }
-
-    static let accessibilitySettingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
 
     private static let displayDuration: TimeInterval = 10
     private var panel: NSPanel?
@@ -252,7 +250,7 @@ private struct DeliveryFailureOverlayView: View {
                     }
                     .buttonStyle(TransientOverlaySettingsButtonStyle(isHovered: self.isSettingsHovered))
                     .onHover { self.isSettingsHovered = $0 }
-                    .help("Open Accessibility settings")
+                    .help("Open \(AccessibilitySettingsPane.current.name) settings")
                 }
 
                 Button(action: self.copy) {
@@ -292,7 +290,8 @@ private struct DeliveryFailureOverlayView: View {
     }
 
     private func openAccessibilitySettings() {
-        guard let url = DeliveryFailureOverlayController.accessibilitySettingsURL else { return }
+        guard let url = AccessibilitySettingsPane.url else { return }
+        AccessibilityAccess.requestAllApps()
         NSWorkspace.shared.open(url)
         self.onDismiss()
     }
