@@ -3176,7 +3176,9 @@ extension ContentView {
                 )
             )
         } else {
-            contentView = self.accessibilityStepsGuide()
+            contentView = self.accessibilityStepsGuide(
+                width: AccessibilityGuidePlacement.width(settings: settingsFrame, visible: visibleFrame)
+            )
             frame = AccessibilityGuidePlacement.frame(size: contentView.fittingSize, settings: settingsFrame, visible: visibleFrame)
         }
 
@@ -3201,11 +3203,12 @@ extension ContentView {
         self.accessibilityGuidePanel = panel
     }
 
-    private func accessibilityStepsGuide() -> NSView {
+    private func accessibilityStepsGuide(width: CGFloat) -> NSView {
         let pane = AccessibilitySettingsPane.current
         let appName = self.accessibilityAppDisplayName
         return NSHostingView(
             rootView: AccessibilityStepsGuideView(
+                width: width,
                 appIcon: NSWorkspace.shared.icon(forFile: self.draggableAccessibilityAppURL.path),
                 title: self.accessibilityAccess == .chosenApps
                     ? "\(appName) only works in the apps you chose"

@@ -1,5 +1,7 @@
 import AppKit
+import AVFoundation
 @testable import Roger_That_Debug
+import SwiftUI
 import XCTest
 
 @MainActor
@@ -54,25 +56,57 @@ final class AccessibilityAccessTests: XCTestCase {
     }
 
     func testGuideStaysClearOfSystemSettings() {
-        let visible = NSRect(x: 0, y: 0, width: 1512, height: 944)
-        let size = NSSize(width: 560, height: 170)
-        let windows = [
-            "room below": NSRect(x: 400, y: 260, width: 720, height: 600),
-            "room above": NSRect(x: 400, y: 20, width: 720, height: 600),
-            "room at the right": NSRect(x: 40, y: 20, width: 720, height: 900),
-            "room at the left": NSRect(x: 760, y: 20, width: 720, height: 900),
+        let laptop = NSRect(x: 0, y: 0, width: 1512, height: 944)
+        let cases = [
+            "room below": (laptop, NSRect(x: 400, y: 540, width: 720, height: 390)),
+            "room above": (laptop, NSRect(x: 400, y: 20, width: 720, height: 390)),
+            "room at the right": (laptop, NSRect(x: 40, y: 20, width: 740, height: 900)),
+            "room at the left": (laptop, NSRect(x: 740, y: 20, width: 740, height: 900)),
+            "centered": (laptop, NSRect(x: 386, y: 20, width: 740, height: 900)),
+            "centered on a 13-inch screen": (NSRect(x: 0, y: 0, width: 1440, height: 816), NSRect(x: 350, y: 20, width: 740, height: 780)),
         ]
-        for (name, settings) in windows {
-            let guide = AccessibilityGuidePlacement.frame(size: size, settings: settings, visible: visible)
+        for (name, (visible, settings)) in cases {
+            let guide = AccessibilityGuidePlacement.frame(size: self.guideSize(settings: settings, visible: visible), settings: settings, visible: visible)
             XCTAssertFalse(guide.intersects(settings), name)
             XCTAssertTrue(visible.contains(guide), name)
         }
     }
 
+    func testGuideGrowsWhereThereIsRoom() {
+        let visible = NSRect(x: 0, y: 0, width: 2560, height: 1330)
+        let settings = NSRect(x: 910, y: 300, width: 740, height: 833)
+        XCTAssertEqual(AccessibilityGuidePlacement.width(settings: settings, visible: visible), 400)
+        XCTAssertEqual(AccessibilityGuidePlacement.width(settings: visible, visible: visible), 320)
+    }
+
+    func testGuideVideoIsInTheAppAndHasTheExpectedShape() async throws {
+        let url = try XCTUnwrap(AccessibilityStepsGuideView.videoURL)
+        let asset = AVURLAsset(url: url)
+        let videoTracks = try await asset.loadTracks(withMediaType: .video)
+        let track = try XCTUnwrap(videoTracks.first)
+        let size = try await track.load(.naturalSize)
+        XCTAssertEqual(size.width / size.height, AccessibilityStepsGuideView.videoAspectRatio, accuracy: 0.001)
+        // Sound would play over whatever the user is listening to.
+        let audioTracks = try await asset.loadTracks(withMediaType: .audio)
+        XCTAssertTrue(audioTracks.isEmpty)
+    }
+
+    private func guideSize(settings: NSRect?, visible: NSRect) -> NSSize {
+        let pane = AccessibilitySettingsPane.protectionOverride
+        let guide = AccessibilityStepsGuideView(
+            width: AccessibilityGuidePlacement.width(settings: settings, visible: visible),
+            appIcon: NSImage(),
+            title: "Add Roger That to \(pane.name)",
+            steps: pane.steps(appName: "Roger That"),
+            onClose: {}
+        )
+        return NSHostingView(rootView: guide).fittingSize
+    }
+
     func testGuideStaysOnScreenWithoutAFreeSide() {
         let visible = NSRect(x: 0, y: 0, width: 1280, height: 720)
-        let size = NSSize(width: 560, height: 170)
         for settings in [visible.insetBy(dx: 100, dy: 40), nil] {
+            let size = self.guideSize(settings: settings, visible: visible)
             XCTAssertTrue(visible.contains(AccessibilityGuidePlacement.frame(size: size, settings: settings, visible: visible)))
         }
     }

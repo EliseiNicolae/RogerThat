@@ -13,7 +13,10 @@
   <img src=".github/readme/welcome.gif" alt="The Roger That welcome screen: spoken phrases pass through a waveform and come out as typed text" width="800" />
 </p>
 
-<!-- DEMO VIDEO: paste the GitHub video URL on its own line below this comment -->
+<p align="center">
+  <a href=".github/readme/demo.mp4"><img src=".github/readme/demo.webp" alt="Setting up Roger That, from the welcome screen to the two permissions and a first dictation, then writing an email by voice" width="800" /></a><br />
+  <sub>First-time setup, then an email written by voice. The model download is sped up. Click to open the video.</sub>
+</p>
 
 ## How dictation works
 
