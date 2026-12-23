@@ -93,7 +93,7 @@ private struct RecordingTags: View {
 
     var body: some View {
         let noteTags = self.noteID.flatMap(self.notes.note(id:))?.tags ?? []
-        let heard = TagParser.extract(from: self.engine.liveText, knownTags: self.notes.allTags).tags
+        let heard = self.engine.heardTags
         let shown = Self.unique(noteTags + heard).filter { !self.choices.contains($0) } + self.choices
         VStack(alignment: .leading, spacing: 10) {
             if noteTags.isEmpty, heard.isEmpty {

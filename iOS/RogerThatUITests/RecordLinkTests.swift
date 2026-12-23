@@ -1,6 +1,6 @@
 import XCTest
 
-/// The link behind the Home Screen widget, the Lock Screen button and Siri: `rogerthat://record` opens the app and
+/// The link behind the Home Screen and Lock Screen widgets: `rogerthat://record` opens the app and
 /// starts a note at once. Debug builds replace the microphone with the audio file named by ROGERTHAT_TEST_AUDIO; pass
 /// it with `TEST_RUNNER_ROGERTHAT_TEST_AUDIO=<file>`.
 final class RecordLinkTests: XCTestCase {

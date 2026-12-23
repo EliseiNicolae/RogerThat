@@ -62,6 +62,23 @@ enum TagParser {
         return (String(result).trimmingCharacters(in: .whitespacesAndNewlines), tags)
     }
 
+    /// `extract` for the text you see while you talk: a "hashtag" said last is hidden too, since its name has not
+    /// been written yet. "Add a hashtag" stays.
+    static func extractLive(from text: String, knownTags: [String]) -> (text: String, tags: [String]) {
+        let (text, tags) = Self.extract(from: text, knownTags: knownTags)
+        let characters = Array(text)
+        let words = Self.words(in: characters)
+        for length in 1...3 where length <= words.count {
+            let start = words.count - length
+            guard let trigger = Self.trigger(at: start, in: words), trigger.length == length,
+                  !Self.followsDeterminer(start, in: words) else { continue }
+            let span = words[start].range.lowerBound..<characters.count
+            let shown = String(Self.removing(span, from: characters)).trimmingCharacters(in: .whitespacesAndNewlines)
+            return (shown, tags)
+        }
+        return (text, tags)
+    }
+
     // MARK: - Finding tags
 
     /// A run of characters between spaces, split into what comes before the word, the word, and what follows it.

@@ -10,6 +10,8 @@ struct Note: Identifiable, Codable, Hashable {
     var duration: TimeInterval = 0
     /// Lowercase, without "#". See `TagParser.normalize`.
     var tags: [String] = []
+    /// The audio recorded into the note, oldest first. Notes recorded before audio was kept have none.
+    var recordings: [Recording] = []
 
     /// The first sentence of the first line; dictated notes are often one long paragraph.
     var title: String {
@@ -32,8 +34,28 @@ struct Note: Identifiable, Codable, Hashable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, createdAt, updatedAt, text, duration, tags
+        case id, createdAt, updatedAt, text, duration, tags, recordings
     }
+}
+
+/// One recording kept with a note: its audio is `Recording.fileURL`, and its words carry the times Parakeet heard
+/// them, so playback can show the word being said.
+struct Recording: Identifiable, Codable, Hashable {
+    var id = UUID()
+    var duration: TimeInterval
+    /// As Parakeet wrote them, fillers and spoken tags included; times are seconds from the start of this recording.
+    var words: [TimedWord]
+
+    /// Where the audio is: one AAC file for each recording, in Documents/Recordings.
+    var fileURL: URL { Self.folder.appendingPathComponent("\(self.id.uuidString).m4a") }
+
+    static let folder = URL.documentsDirectory.appendingPathComponent("Recordings", isDirectory: true)
+}
+
+struct TimedWord: Codable, Hashable {
+    var text: String
+    var start: TimeInterval
+    var end: TimeInterval
 }
 
 extension Note {
@@ -46,6 +68,7 @@ extension Note {
         self.text = try container.decode(String.self, forKey: .text)
         self.duration = try container.decode(TimeInterval.self, forKey: .duration)
         self.tags = try container.decodeIfPresent([String].self, forKey: .tags) ?? []
+        self.recordings = try container.decodeIfPresent([Recording].self, forKey: .recordings) ?? []
     }
 }
 
@@ -59,9 +82,12 @@ final class NoteStore {
 
     init(fileURL: URL? = nil) {
         self.fileURL = fileURL ?? URL.documentsDirectory.appendingPathComponent("notes.json")
-        if let data = try? Data(contentsOf: self.fileURL),
-           let notes = try? JSONDecoder().decode([Note].self, from: data) {
+        let data = try? Data(contentsOf: self.fileURL)
+        if let data, let notes = try? JSONDecoder().decode([Note].self, from: data) {
             self.notes = notes.sorted { $0.createdAt > $1.createdAt }
+            self.removeUnusedRecordings()
+        } else if !FileManager.default.fileExists(atPath: self.fileURL.path) {
+            self.removeUnusedRecordings()
         }
     }
 
@@ -134,6 +160,12 @@ final class NoteStore {
         self.scheduleSave()
     }
 
+    func addRecording(_ recording: Recording, to id: UUID) {
+        guard let index = self.notes.firstIndex(where: { $0.id == id }) else { return }
+        self.notes[index].recordings.append(recording)
+        self.scheduleSave()
+    }
+
     func addDuration(_ seconds: TimeInterval, to id: UUID) {
         guard let index = self.notes.firstIndex(where: { $0.id == id }) else { return }
         self.notes[index].duration += seconds
@@ -158,6 +190,17 @@ final class NoteStore {
         self.saveTask = nil
         guard let data = try? JSONEncoder().encode(self.notes) else { return }
         try? data.write(to: self.fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    /// Deletes audio no note uses. A deleted note keeps its audio while Undo is offered, so this runs only at launch,
+    /// and only when the notes were read or there are none yet: a notes file that can't be read or decoded must not
+    /// cost you your recordings.
+    private func removeUnusedRecordings() {
+        let used = Set(self.notes.flatMap(\.recordings).map(\.fileURL.lastPathComponent))
+        let files = (try? FileManager.default.contentsOfDirectory(at: Recording.folder, includingPropertiesForKeys: nil)) ?? []
+        for file in files where !used.contains(file.lastPathComponent) {
+            try? FileManager.default.removeItem(at: file)
+        }
     }
 
     /// Writes a second after the last change, so live text does not write the file on every update.

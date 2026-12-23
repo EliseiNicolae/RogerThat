@@ -11,7 +11,9 @@ struct RogerThatApp: App {
         let settings = AppSettings()
         self._notes = State(initialValue: notes)
         self._settings = State(initialValue: settings)
-        self._engine = State(initialValue: DictationEngine(notes: notes, settings: settings))
+        let engine = DictationEngine(notes: notes, settings: settings)
+        self._engine = State(initialValue: engine)
+        RecordRequest.observe { engine.recordRequested(from: "intent") }
     }
 
     var body: some Scene {

@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// A note in a sheet: its words, tags and what you can do with it. Edit, or tapping the words or the space below them,
-/// turns them into a text editor, so a quick fix takes two taps.
+/// turns them into a text editor, so a quick fix takes two taps. A note with recordings plays them back, lighting each
+/// word as it is said.
 struct NotePreviewView: View {
     let noteID: UUID
     let onAddMore: () -> Void
@@ -17,6 +18,8 @@ struct NotePreviewView: View {
     /// The height of the space for the words, so tapping anywhere in it starts editing.
     @State private var visibleHeight: CGFloat = 0
     @State private var showsCopied = false
+    @State private var player = NotePlayer()
+    @State private var alignment = Alignment()
     @FocusState private var editorFocused: Bool
     @FocusState private var tagFieldFocused: Bool
 
@@ -36,6 +39,9 @@ struct NotePreviewView: View {
             if let note = self.notes.note(id: self.noteID) {
                 VStack(spacing: 0) {
                     self.header(note)
+                    if !self.isEditing, !note.recordings.isEmpty {
+                        PlaybackBar(player: self.player, isDisabled: self.engine.phase != .idle)
+                    }
                     if self.isEditing {
                         self.editor
                     } else {
@@ -49,10 +55,16 @@ struct NotePreviewView: View {
                     }
                 }
                 .animation(.snappy(duration: 0.25), value: self.isEditing)
+                // Not while typing: the words are matched again when you finish.
+                .onChange(of: AlignmentInput(note: note, isEditing: self.isEditing), initial: true) {
+                    guard !self.isEditing else { return }
+                    self.align(note)
+                }
             } else {
                 ContentUnavailableView("This note was deleted", systemImage: "trash")
             }
         }
+        .onDisappear { self.player.stop() }
         .presentationDetents([.medium, .large], selection: self.$detent)
         .presentationDragIndicator(.visible)
         // Dragging the sheet down while editing closes the keyboard; it ends editing too, so the tags and the buttons
@@ -108,7 +120,7 @@ struct NotePreviewView: View {
                         Text("No words yet. Tap to write some.")
                             .foregroundStyle(.secondary)
                     } else {
-                        Text(note.text)
+                        TranscriptText(text: note.text, alignment: self.alignment, player: self.player)
                             .textSelection(.enabled)
                     }
                 }
@@ -290,6 +302,8 @@ struct NotePreviewView: View {
                 Spacer(minLength: 0)
                 Button {
                     self.addMoreTaps += 1
+                    // The microphone takes over the audio.
+                    self.player.stop()
                     self.onAddMore()
                 } label: {
                     Label("Add more", systemImage: "mic.fill")
@@ -319,6 +333,7 @@ struct NotePreviewView: View {
 
     private func startEditing() {
         if self.addsTag { self.finishAddingTag() }
+        self.player.pause()
         self.isEditing = true
         self.detent = .large
         self.editorFocused = true
@@ -343,8 +358,16 @@ struct NotePreviewView: View {
         withAnimation(.snappy) { self.notes.addTag(typed, to: self.noteID) }
     }
 
+    /// Matches the text to the recordings' words, for the player to light them.
+    private func align(_ note: Note) {
+        let spans = TranscriptAlignment.spans(in: note.text, recordings: note.recordings)
+        self.alignment = Alignment(text: note.text, spans: spans)
+        self.player.load(note.recordings)
+        self.player.wordTimes = spans.map { ($0.start, $0.end) }
+    }
+
     /// "1 minute, 12 seconds", for VoiceOver.
-    private static func spokenDuration(_ seconds: TimeInterval) -> String {
+    static func spokenDuration(_ seconds: TimeInterval) -> String {
         Duration.seconds(seconds).formatted(.units(allowed: [.minutes, .seconds], width: .wide))
     }
 
@@ -367,6 +390,112 @@ struct NotePreviewView: View {
             day = date.formatted(.dateTime.day().month(.abbreviated).year())
         }
         return "\(day), \(time)"
+    }
+}
+
+// MARK: - Playback
+
+/// The words matched to the recordings, and the text they were matched in: the ranges point into that text only.
+private struct Alignment: Equatable {
+    var text = ""
+    var spans: [TranscriptAlignment.Span] = []
+}
+
+/// What the words are matched again for.
+private struct AlignmentInput: Equatable {
+    var text: String
+    var recordings: [UUID]
+    var isEditing: Bool
+
+    init(note: Note, isEditing: Bool) {
+        self.text = note.text
+        self.recordings = note.recordings.map(\.id)
+        self.isEditing = isEditing
+    }
+}
+
+/// Play or pause the note's recordings, and where you are in them.
+private struct PlaybackBar: View {
+    let player: NotePlayer
+    let isDisabled: Bool
+    /// Where you are dragging to, until you let go.
+    @State private var scrubbedTo: TimeInterval?
+
+    var body: some View {
+        let time = self.scrubbedTo ?? self.player.currentTime
+        let isAtStart = !self.player.isPlaying && self.scrubbedTo == nil && time == 0
+        HStack(spacing: 12) {
+            Button(action: self.player.toggle) {
+                Image(systemName: self.player.isPlaying ? "pause.fill" : "play.fill")
+                    .font(.system(size: 15, weight: .semibold))
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: 30, height: 30)
+            }
+            .buttonStyle(.glassProminent)
+            .buttonBorderShape(.circle)
+            .tint(Brand.accent)
+            .accessibilityLabel(self.player.isPlaying ? "Pause" : "Play recording")
+            Slider(
+                value: Binding(get: { time }, set: { self.scrubbedTo = $0 }),
+                in: 0...max(self.player.duration, 0.1)
+            ) { editing in
+                guard !editing, let target = self.scrubbedTo else { return }
+                self.player.seek(to: target)
+                self.scrubbedTo = nil
+            }
+            .accessibilityLabel("Playback position")
+            .accessibilityValue(
+                "\(NotePreviewView.spokenDuration(time)) of \(NotePreviewView.spokenDuration(self.player.duration))")
+            // The length before you play, then where you are.
+            Text(Duration.seconds(isAtStart ? self.player.duration : time), format: .time(pattern: .minuteSecond))
+                .font(.subheadline)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+        }
+        .disabled(self.isDisabled)
+        .padding(.horizontal, 20)
+        .padding(.bottom, 8)
+    }
+}
+
+/// The note's words, with the one being said lit while it plays.
+private struct TranscriptText: View {
+    let text: String
+    let alignment: Alignment
+    let player: NotePlayer
+
+    var body: some View {
+        self.content.textRenderer(SpokenWordRenderer())
+    }
+
+    private var content: Text {
+        guard let active = self.player.activeWord, self.alignment.text == self.text,
+              self.alignment.spans.indices.contains(active) else { return Text(self.text) }
+        let range = self.alignment.spans[active].range
+        let before = Text(self.text[..<range.lowerBound])
+        let word = Text(self.text[range]).foregroundStyle(Brand.accent).customAttribute(SpokenWord())
+        let after = Text(self.text[range.upperBound...])
+        return Text("\(before)\(word)\(after)")
+    }
+}
+
+/// Marks the word being said, for `SpokenWordRenderer`.
+private struct SpokenWord: TextAttribute {}
+
+/// Draws a soft highlight behind the word being said.
+private struct SpokenWordRenderer: TextRenderer {
+    func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+        // Highlights first, so no line's letters end up under the next line's highlight.
+        for line in layout {
+            for run in line where run[SpokenWord.self] != nil {
+                let bounds = run.typographicBounds.rect.insetBy(dx: -3, dy: -1)
+                context.fill(Path(roundedRect: bounds, cornerRadius: 5), with: .color(Brand.accent.opacity(0.16)))
+            }
+        }
+        for line in layout {
+            context.draw(line)
+        }
     }
 }
 

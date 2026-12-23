@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0055A56478DCD01BDFA21049 /* TranscriptAlignment.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7E56949E6DE4910F7F21473 /* TranscriptAlignment.swift */; };
 		059586A699767CABD7CAD6F1 /* parakeet-tdt-0.6b-v2-coreml in Resources */ = {isa = PBXBuildFile; fileRef = 9BB087269CA9DA00CDDFD9BC /* parakeet-tdt-0.6b-v2-coreml */; };
 		0715A612AE353CBF7F52640F /* AppLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = E46816B72203527F6B2D15FD /* AppLink.swift */; };
 		0A1535B8E6DBEAF7A981851C /* RecordingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 555670F33018F9F486A52252 /* RecordingView.swift */; };
@@ -18,6 +19,7 @@
 		33BF12320DC110E04EB7E64D /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E19A601BE98CB173CF830F8 /* OnboardingView.swift */; };
 		3BDD40CEFCEA22B7638AF1AC /* NotePreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7576226F42C6EBDDE004BDBB /* NotePreviewView.swift */; };
 		440062E08130E684BDCC81C2 /* Brand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C5B80ECBB0E3A86D88F7B17 /* Brand.swift */; };
+		46EF35E436B68445C5BECD95 /* RecordingWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE74D9BABD588640BAE17F70 /* RecordingWriter.swift */; };
 		540CCA454A667459BC53C89C /* SpeechModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 810B6CA6994EB18F861A369A /* SpeechModel.swift */; };
 		55E5ACB6D726E14B4AAA3819 /* FluidAudio in Frameworks */ = {isa = PBXBuildFile; productRef = E1DD90A8DC01DE64E22F7253 /* FluidAudio */; };
 		60E34E6707775EBA18BAF500 /* TagChip.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF58E128085175ED2CA01198 /* TagChip.swift */; };
@@ -28,6 +30,7 @@
 		8BF0FA2A63BF08AAD129650F /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 073ACB7C3791C66AD77FAD9C /* RootView.swift */; };
 		90B8246A1C5401E215DE5A92 /* AudioCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01EEE35D98744CE63B52BAD1 /* AudioCapture.swift */; };
 		95D9695F13CDD886B2A49168 /* TagParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87EA011433B43F7A7F4AFCF4 /* TagParser.swift */; };
+		AD6AB5DB5AAABD80CA746EBD /* NotePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C17E722874F1F911A941421F /* NotePlayer.swift */; };
 		B103933C63BE837478972A48 /* AppLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = E46816B72203527F6B2D15FD /* AppLink.swift */; };
 		BDE8756A8CFFDD7041864D2B /* StartNoteIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E750094B4D7E0AEAD9F10C /* StartNoteIntent.swift */; };
 		CC5A60E328431FCC2C07E55A /* NoteStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15C30F0F64E44CCFBCC7AF44 /* NoteStore.swift */; };
@@ -94,9 +97,12 @@
 		8E19A601BE98CB173CF830F8 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		909F666BBB3431C22E20FBEB /* DictationEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationEngine.swift; sourceTree = "<group>"; };
 		9BB087269CA9DA00CDDFD9BC /* parakeet-tdt-0.6b-v2-coreml */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "parakeet-tdt-0.6b-v2-coreml"; path = "Model/parakeet-tdt-0.6b-v2-coreml"; sourceTree = SOURCE_ROOT; };
+		A7E56949E6DE4910F7F21473 /* TranscriptAlignment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptAlignment.swift; sourceTree = "<group>"; };
 		B0277BD7482F65A72832B13D /* RogerThatWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RogerThatWidgets.swift; sourceTree = "<group>"; };
 		B069325D231894C064C0E38D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		BD33E81F6E44BA5D9BFD066F /* FluidAudio */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FluidAudio; path = ../Vendor/FluidAudio; sourceTree = SOURCE_ROOT; };
+		BE74D9BABD588640BAE17F70 /* RecordingWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingWriter.swift; sourceTree = "<group>"; };
+		C17E722874F1F911A941421F /* NotePlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotePlayer.swift; sourceTree = "<group>"; };
 		C7FC289BC33FE69D5D36338F /* RogerThat.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = RogerThat.entitlements; sourceTree = "<group>"; };
 		D61FE0CF9CA8455BD6C4C357 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		DF58E128085175ED2CA01198 /* TagChip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagChip.swift; sourceTree = "<group>"; };
@@ -195,6 +201,7 @@
 		7122213773D4197B58AD0714 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				C17E722874F1F911A941421F /* NotePlayer.swift */,
 				7576226F42C6EBDDE004BDBB /* NotePreviewView.swift */,
 				0EB287893DF8E012CCBBF4AD /* NotesHomeView.swift */,
 				555670F33018F9F486A52252 /* RecordingView.swift */,
@@ -218,6 +225,7 @@
 			children = (
 				15C30F0F64E44CCFBCC7AF44 /* NoteStore.swift */,
 				87EA011433B43F7A7F4AFCF4 /* TagParser.swift */,
+				A7E56949E6DE4910F7F21473 /* TranscriptAlignment.swift */,
 			);
 			path = Notes;
 			sourceTree = "<group>";
@@ -268,6 +276,7 @@
 			children = (
 				01EEE35D98744CE63B52BAD1 /* AudioCapture.swift */,
 				909F666BBB3431C22E20FBEB /* DictationEngine.swift */,
+				BE74D9BABD588640BAE17F70 /* RecordingWriter.swift */,
 				810B6CA6994EB18F861A369A /* SpeechModel.swift */,
 			);
 			path = Speech;
@@ -455,11 +464,13 @@
 				440062E08130E684BDCC81C2 /* Brand.swift in Sources */,
 				0B297C934C724F768D0FD532 /* DiagnosticLog.swift in Sources */,
 				EE241A752D060AB31BDB2AEC /* DictationEngine.swift in Sources */,
+				AD6AB5DB5AAABD80CA746EBD /* NotePlayer.swift in Sources */,
 				3BDD40CEFCEA22B7638AF1AC /* NotePreviewView.swift in Sources */,
 				CC5A60E328431FCC2C07E55A /* NoteStore.swift in Sources */,
 				8860C2C0457D262F1E521133 /* NotesHomeView.swift in Sources */,
 				33BF12320DC110E04EB7E64D /* OnboardingView.swift in Sources */,
 				0A1535B8E6DBEAF7A981851C /* RecordingView.swift in Sources */,
+				46EF35E436B68445C5BECD95 /* RecordingWriter.swift in Sources */,
 				7605FD7DD330635F0BDFE6A7 /* RogerThatApp.swift in Sources */,
 				6F54D1132B82C9034933B4C4 /* RogerThatShortcuts.swift in Sources */,
 				8BF0FA2A63BF08AAD129650F /* RootView.swift in Sources */,
@@ -468,6 +479,7 @@
 				7EFEF3D1937F54A911D73169 /* StartNoteIntent.swift in Sources */,
 				60E34E6707775EBA18BAF500 /* TagChip.swift in Sources */,
 				95D9695F13CDD886B2A49168 /* TagParser.swift in Sources */,
+				0055A56478DCD01BDFA21049 /* TranscriptAlignment.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -37,7 +37,10 @@ final class DictationEngine {
     private(set) var phase: Phase = .idle
     /// The note being recorded, until its text is written.
     private(set) var recordingNoteID: UUID?
+    /// The new words so far, without the tags you said: those show as chips, in `heardTags`.
     private(set) var liveText = ""
+    /// Tags said so far in this recording, added to the note when you stop.
+    private(set) var heardTags: [String] = []
     private(set) var startedAt: Date?
     var problem: String?
     /// The note a finished recording went to, for the notes screen to open.
@@ -51,6 +54,8 @@ final class DictationEngine {
     private var session: ParakeetIncrementalSession?
     private var streamStarted = false
     private var streamFailed = false
+    /// The latest live text as the model wrote it, tags included, in case Stop cannot transcribe.
+    private var liveTranscript = ""
     /// Every sample of the recording, for a whole-recording pass if live transcription failed.
     private var recording: [Float] = []
     /// A note's text before this recording, when adding to it.
@@ -102,6 +107,9 @@ final class DictationEngine {
             print("RogerThatTest: final text \(Date().timeIntervalSince(stopped)) s after Stop")
             print("RogerThatTest: note text: \(self.notes.notes.first?.text ?? "<none>")")
             print("RogerThatTest: note tags: \(self.notes.notes.first?.tags ?? [])")
+            let recordings = self.notes.notes.first?.recordings ?? []
+            print("RogerThatTest: recordings: \(recordings.map { "\($0.duration) s, \($0.words.count) words" })")
+            print("RogerThatTest: words: \(recordings.last?.words.map { "\($0.text)@\($0.start)" } ?? [])")
         }
     }
     #endif
@@ -124,11 +132,16 @@ final class DictationEngine {
         }
     }
 
-    /// `rogerthat://record`: a widget, the Lock Screen button or Siri asked for a new note.
+    /// `rogerthat://record`: a Home Screen or Lock Screen widget asked for a new note.
     func handle(url: URL) {
         guard url.scheme == AppLink.urlScheme, url.host == "record" else { return }
+        self.recordRequested(from: "link")
+    }
+
+    /// A widget, the Lock Screen or Control Center button, Siri, Shortcuts or Back Tap asked for a new note.
+    func recordRequested(from source: String) {
         self.launch()
-        DiagnosticLog.note("opened to record a note", from: "app")
+        DiagnosticLog.note("opened to record a note (\(source))", from: "app")
         guard self.settings.hasFinishedOnboarding else { return }
         if self.isActive {
             self.startNoteFromShortcut()
@@ -197,22 +210,25 @@ final class DictationEngine {
         let session = self.streamStarted && !self.streamFailed ? self.session : nil
         self.session = nil
 
-        var text = self.liveText
+        var text = self.liveTranscript
+        var timings: [TokenTiming]?
         if self.recording.count >= Self.minimumSamples {
             do {
                 let manager = try await self.model.readyManager()
+                let result: ASRResult
                 if let session {
                     do {
                         try await session.append(rest)
-                        text = try await session.finish().text
+                        result = try await session.finish()
                     } catch {
                         // Too short for the live session (under a second), or it failed: the whole recording at once.
-                        text = try await Self.transcribeWhole(self.recording, with: manager)
+                        result = try await Self.transcribeWhole(self.recording, with: manager)
                     }
                 } else {
-                    text = try await Self.transcribeWhole(self.recording, with: manager)
+                    result = try await Self.transcribeWhole(self.recording, with: manager)
                 }
-                text = self.cleaned(text)
+                text = self.cleaned(result.text)
+                timings = result.tokenTimings
             } catch {
                 self.report("Transcription failed: \(error.localizedDescription)")
             }
@@ -222,8 +238,34 @@ final class DictationEngine {
         DiagnosticLog.note(
             "finished \(String(format: "%.1f", seconds)) s of audio: \(text.count) characters, final text "
                 + "\(String(format: "%.2f", Date().timeIntervalSince(stoppedAt))) s after Stop", from: "app")
-        self.deliver(text.trimmingCharacters(in: .whitespacesAndNewlines), to: id, seconds: seconds)
+        if self.deliver(text.trimmingCharacters(in: .whitespacesAndNewlines), to: id, seconds: seconds) {
+            await self.keepRecording(timings: timings, seconds: seconds, in: id)
+        }
         self.reset()
+    }
+
+    /// Saves the audio next to the note, with the time of each word, so you can listen to it with the words lit as
+    /// they are said. The microphone is still on, which keeps the app running while the file is written.
+    private func keepRecording(timings: [TokenTiming]?, seconds: TimeInterval, in id: UUID) async {
+        let leadIn = Double(Self.leadInSamples) / Self.sampleRate
+        let recording = Recording(
+            duration: seconds, words: RecordingWriter.words(from: timings, leadIn: leadIn, duration: seconds))
+        let samples = self.recording
+        let sampleRate = Self.sampleRate
+        let url = recording.fileURL
+        let started = Date()
+        do {
+            try await Task.detached(priority: .userInitiated) {
+                try RecordingWriter.write(samples, sampleRate: sampleRate, to: url)
+            }.value
+            self.notes.addRecording(recording, to: id)
+            self.notes.saveNow()
+            DiagnosticLog.note(
+                "kept the audio, \(recording.words.count) timed words, in "
+                    + "\(String(format: "%.2f", Date().timeIntervalSince(started))) s", from: "app")
+        } catch {
+            DiagnosticLog.note("the audio was not kept: \(error.localizedDescription)", from: "app")
+        }
     }
 
     @discardableResult
@@ -243,6 +285,8 @@ final class DictationEngine {
         self.recordingNoteID = noteID
         self.phase = .listening
         self.liveText = ""
+        self.liveTranscript = ""
+        self.heardTags = []
         self.startedAt = Date()
         self.problem = nil
         self.recording = []
@@ -312,12 +356,12 @@ final class DictationEngine {
 
     /// The whole recording in one pass, with the same lead-in as the live session, and padded to the second of
     /// audio Parakeet needs.
-    private static func transcribeWhole(_ recording: [Float], with manager: AsrManager) async throws -> String {
+    private static func transcribeWhole(_ recording: [Float], with manager: AsrManager) async throws -> ASRResult {
         var samples = [Float](repeating: 0, count: Self.leadInSamples) + recording
         if samples.count < Self.modelMinimumSamples {
             samples += [Float](repeating: 0, count: Self.modelMinimumSamples - samples.count)
         }
-        return try await manager.transcribe(samples, source: .microphone).text
+        return try await manager.transcribe(samples, source: .microphone)
     }
 
     /// Parakeet writes what it hears, so filler words are taken out of its text, as the Mac app does. A sentence that
@@ -345,18 +389,27 @@ final class DictationEngine {
         return kept.joined(separator: " ")
     }
 
+    /// Shows the words without the tags you said: "hashtag groceries" lights the groceries chip instead of being
+    /// written. The note's text follows, so the notes list behind the recording shows the same.
     private func showLive(_ text: String) {
         guard self.phase == .listening, let id = self.recordingNoteID else { return }
-        self.liveText = text
-        self.notes.setText(Self.joined(self.noteBase, text), for: id)
+        self.liveTranscript = text
+        let (shown, tags) = TagParser.extractLive(from: text, knownTags: self.notes.allTags)
+        self.liveText = shown
+        if tags != self.heardTags { self.heardTags = tags }
+        self.notes.setText(Self.joined(self.noteBase, shown), for: id)
     }
 
-    private func deliver(_ text: String, to id: UUID, seconds: TimeInterval) {
+    /// Writes the recording's words and tags into the note. False when the note had no words and was deleted.
+    @discardableResult
+    private func deliver(_ text: String, to id: UUID, seconds: TimeInterval) -> Bool {
         // Only the new text: the note's earlier text had its tags taken out when it was recorded.
         let (spoken, tags) = TagParser.extract(from: text, knownTags: self.notes.allTags)
         let combined = Self.joined(self.noteBase, spoken)
         if combined.isEmpty {
             self.notes.delete(id)
+            self.notes.saveNow()
+            return false
         } else {
             self.notes.setText(combined, for: id)
             for tag in tags {
@@ -366,6 +419,7 @@ final class DictationEngine {
             self.finishedNoteID = id
         }
         self.notes.saveNow()
+        return true
     }
 
     /// Turns the microphone off once the note's text is written or the recording is cancelled. It stays on until
@@ -374,6 +428,8 @@ final class DictationEngine {
         self.phase = .idle
         self.recordingNoteID = nil
         self.liveText = ""
+        self.liveTranscript = ""
+        self.heardTags = []
         self.startedAt = nil
         self.noteBase = ""
         self.noteBaseTags = []

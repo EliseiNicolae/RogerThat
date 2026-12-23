@@ -9,8 +9,10 @@ struct StartNoteIntent: AppIntent {
     static let supportedModes: IntentModes = .foreground(.immediate)
 
     @MainActor
-    func perform() async throws -> some IntentResult & OpensIntent {
-        // The same link the widgets use; the app starts the note when it opens it.
-        .result(opensIntent: OpenURLIntent(AppLink.recordURL))
+    func perform() async throws -> some IntentResult {
+        // iOS has already brought the app forward; tell it to start the note. Returning
+        // `OpenURLIntent(AppLink.recordURL)` fails: "The provided URL scheme `rogerthat` is unsupported".
+        RecordRequest.post()
+        return .result()
     }
 }
