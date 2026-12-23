@@ -10,10 +10,6 @@
 </p>
 
 <p align="center">
-  <img src=".github/readme/welcome.gif" alt="The Roger That welcome screen: spoken phrases pass through a waveform and come out as typed text" width="800" />
-</p>
-
-<p align="center">
   <a href=".github/readme/demo.mp4"><img src=".github/readme/demo.webp" alt="Setting up Roger That, from the welcome screen to the two permissions and a first dictation, then writing an email by voice" width="800" /></a><br />
   <sub>First-time setup, then an email written by voice. The model download is sped up. Click to open the video.</sub>
 </p>
@@ -32,7 +28,7 @@ The first launch has three screens. The speech model downloads in the background
 
 | Welcome | Permissions | Try it |
 | :---: | :---: | :---: |
-| <img src=".github/readme/onboarding-welcome.png" alt="Welcome screen" /> | <img src=".github/readme/onboarding-permissions.png" alt="Permissions screen with the microphone and Accessibility steps" /> | <img src=".github/readme/onboarding-dictate.png" alt="Dictate anywhere screen with the shortcut, the three steps and a practice box" /> |
+| <img src=".github/readme/onboarding-welcome.png" alt="Welcome screen" /> | <img src=".github/readme/onboarding-permissions.png" alt="Permissions screen with the microphone and typing access steps" /> | <img src=".github/readme/onboarding-dictate.png" alt="Dictate anywhere screen with the shortcut, the three steps and a practice box" /> |
 
 Roger That needs two permissions: the microphone, to hear you, and Accessibility, to catch the shortcut and paste into other apps. macOS 27.3 and later call the second one System & App Protection Override.
 
